@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="version" content="3.4"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Febs Digital</title><meta name="theme-color" content="#0B1F4B">
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="version" content="3.6"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Febs Digital</title><meta name="theme-color" content="#0B1F4B">
 <link rel="manifest" href="data:application/json,%7B%22name%22%3A%22Febs%20Digital%22%2C%22short_name%22%3A%22Febs%22%2C%22display%22%3A%22standalone%22%2C%22start_url%22%3A%22.%22%2C%22background_color%22%3A%22%2307122E%22%2C%22theme_color%22%3A%22%230B1F4B%22%7D">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Poppins:wght@700;800&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
@@ -561,6 +561,22 @@ document.addEventListener('loadedmetadata',e=>{const a=e.target;if(a.id!=='m_pv'
 document.addEventListener('error',e=>{if(e.target.id==='m_pv')t('Link audio tidak bisa diputar. Pastikan link langsung ke file audio.')},true);
 document.addEventListener('timeupdate',e=>{const a=e.target,m=S.mus;if(a.id==='m_pv'&&m&&m.test&&m.e&&a.currentTime>=m.e){a.pause();m.test=false}},true);
 document.addEventListener('play',e=>{if(e.target.id==='m_pv')musPause()},true);
+// Hentikan musik saat pengunjung keluar dari web (pindah tab/aplikasi, kunci layar, tutup halaman), lanjut lagi saat kembali
+let musResume=false;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){const pv=$('#m_pv');if(pv&&!pv.paused)pv.pause();if(MU.a&&MU.on){musResume=true;MU.a.pause()}}
+  else if(musResume){musResume=false;if(MU.a&&ss('febs_mus')!=='off')MU.a.play().catch(()=>{MU.hint=true;musUI();EV.forEach(v=>document.addEventListener(v,musKick,true))})}});
+addEventListener('pagehide',()=>{if(MU.a&&MU.on){musResume=true;MU.a.pause()}});
+addEventListener('pageshow',e=>{if(e.persisted&&musResume&&MU.a&&ss('febs_mus')!=='off'){musResume=false;MU.a.play().catch(()=>{})}});
+// v3.6: browser dalam aplikasi (Instagram/TikTok) sering tidak mengirim sinyal "halaman ditutup".
+// Cadangan: jika halaman berhenti digambar di layar (tertutup/tersembunyi), musik dijeda, lalu lanjut saat halaman tampil lagi.
+let rafT=performance.now(),gone=false;
+const rafPing=()=>{rafT=performance.now();requestAnimationFrame(rafPing)};requestAnimationFrame(rafPing);
+const musAway=()=>{if(MU.a&&MU.on){musResume=true;MU.a.pause()}};
+const musBack=()=>{if(musResume&&MU.a&&ss('febs_mus')!=='off'){musResume=false;MU.a.play().catch(()=>{MU.hint=true;musUI();EV.forEach(v=>document.addEventListener(v,musKick,true))})}};
+setInterval(()=>{const away=document.hidden||performance.now()-rafT>1200;if(away&&!gone){gone=true;musAway()}else if(!away&&gone){gone=false;musBack()}},400);
+document.addEventListener('freeze',musAway);
+addEventListener('blur',()=>setTimeout(()=>{if(document.hidden)musAway()},300));
 const aMus=()=>{const st=S.set,m=S.mus||(S.mus={on:!!st.musikAktif,url:st.musikUrl||'',s:+st.musikMulai||0,e:+st.musikSelesai||0,vol:st.musikVol??60,lp:st.musikLoop!==false,dur:0,mode:st.musikUpload||!st.musikUrl?'upload':'link'});
   const up=m.mode==='upload',pv=up?m.fileUrl:musUrl(m.url),mx=Math.max(Math.ceil(m.dur)||4500,1),end=m.e||m.dur||0,len=Math.max(0,end-m.s),P=musPlan(len);
   return`<div class="note">${up?'Pilih file musik dari perangkat Anda. Aplikasi memotong bagian yang Anda pilih, lalu mengompresnya otomatis menjadi mp3 mono kecil (maksimal sekitar 3 MB) sebelum disimpan. File aslinya tidak ikut tersimpan.':'Tempel link audio langsung (mp3, m4a, atau ogg), panjang hingga 75 menit. File harus berada di hosting yang mendukung streaming.'} Musik diputar otomatis saat web dibuka, tetapi sebagian browser menunggu pengunjung mengetuk layar lebih dulu.</div>
